@@ -48,6 +48,8 @@ const gameState = {
   completionTimer: 0,
   warningMessage: '',
   warningTimer: 0,
+  conveyorActivationCount: 0,
+  activeConveyorId: null,
 };
 
 const player = {
@@ -72,6 +74,8 @@ let tracePath = [];
 let capturedTerritories = [];
 // Moving ballast obstacles for Level 2
 let ballastObstacles = [];
+// Moving conveyors for Level 2
+let conveyors = [];
 
 const keys = {
   ArrowUp: false,
@@ -448,6 +452,109 @@ function drawWheel(wheel, radius, spokeColor) {
   ctx.restore();
 }
 
+function initConveyors() {
+  conveyors = [
+    { id: 0, minCol: 8, maxCol: 13, minRow: 10, maxRow: 11, dirX: 1, dirY: 0, phase: 0 },
+    { id: 1, minCol: 14, maxCol: 19, minRow: 10, maxRow: 11, dirX: -1, dirY: 0, phase: 0 },
+    { id: 2, minCol: 11, maxCol: 16, minRow: 13, maxRow: 14, dirX: 1, dirY: 0, phase: 0 },
+    { id: 3, minCol: 20, maxCol: 22, minRow: 12, maxRow: 15, dirX: 0, dirY: -1, phase: 0 },
+  ];
+}
+
+function isPointOnConveyor(col, row, conv) {
+  return col >= conv.minCol && col <= conv.maxCol && row >= conv.minRow && row <= conv.maxRow;
+}
+
+function updateConveyors(dt) {
+  if (gameState.level !== 2 || !gameState.started || gameState.levelCompleted) return;
+
+  let currentConv = null;
+  for (const conv of conveyors) {
+    conv.phase = (conv.phase + dt * 45) % 24;
+    if (isPointOnConveyor(player.col, player.row, conv)) {
+      currentConv = conv;
+    }
+  }
+
+  // Detect entering/activating a conveyor
+  if (currentConv && gameState.activeConveyorId !== currentConv.id) {
+    gameState.activeConveyorId = currentConv.id;
+    gameState.conveyorActivationCount += 1;
+
+    // Reverse adjacent conveyor directions after every third activation
+    if (gameState.conveyorActivationCount % 3 === 0) {
+      for (const conv of conveyors) {
+        if (conv.id !== currentConv.id && Math.abs(conv.id - currentConv.id) <= 1) {
+          conv.dirX *= -1;
+          conv.dirY *= -1;
+        }
+      }
+      gameState.completionMessage = '3rd conveyor activation! Adjacent conveyors reversed';
+      gameState.completionTimer = 2.2;
+    }
+  } else if (!currentConv) {
+    gameState.activeConveyorId = null;
+  }
+
+  // Conveyors influence the movement & rotation of boundary wheels
+  if (currentConv) {
+    boundaryWheels.tracer.angle += (currentConv.dirX + currentConv.dirY) * dt * 6;
+    boundaryWheels.pivot.angle += (currentConv.dirX + currentConv.dirY) * dt * 3;
+    // Gently drift the tracer wheel visually along the conveyor direction
+    boundaryWheels.tracer.x += currentConv.dirX * 8;
+    boundaryWheels.tracer.y += currentConv.dirY * 8;
+  }
+}
+
+function drawConveyors() {
+  if (gameState.level !== 2) return;
+  ctx.save();
+
+  for (const conv of conveyors) {
+    const x = conv.minCol * GRID_SIZE;
+    const y = conv.minRow * GRID_SIZE;
+    const w = (conv.maxCol - conv.minCol) * GRID_SIZE;
+    const h = (conv.maxRow - conv.minRow) * GRID_SIZE;
+
+    // Conveyor belt base
+    ctx.fillStyle = 'rgba(42, 74, 92, 0.55)';
+    ctx.strokeStyle = 'rgba(126, 200, 217, 0.65)';
+    ctx.lineWidth = 2;
+    ctx.fillRect(x, y, w, h);
+    ctx.strokeRect(x, y, w, h);
+
+    // Animated directional chevrons
+    ctx.strokeStyle = '#7ec8d9';
+    ctx.lineWidth = 2;
+    const step = 24;
+    if (conv.dirX !== 0) {
+      const cy = y + h / 2;
+      for (let cx = x + 12; cx < x + w - 8; cx += step) {
+        const offset = conv.dirX > 0 ? conv.phase : -conv.phase;
+        const px = x + (((cx - x + offset) % w + w) % w);
+        ctx.beginPath();
+        ctx.moveTo(px - 5 * conv.dirX, cy - 6);
+        ctx.lineTo(px + 5 * conv.dirX, cy);
+        ctx.lineTo(px - 5 * conv.dirX, cy + 6);
+        ctx.stroke();
+      }
+    } else if (conv.dirY !== 0) {
+      const cx = x + w / 2;
+      for (let cy = y + 12; cy < y + h - 8; cy += step) {
+        const offset = conv.dirY > 0 ? conv.phase : -conv.phase;
+        const py = y + (((cy - y + offset) % h + h) % h);
+        ctx.beginPath();
+        ctx.moveTo(cx - 6, py - 5 * conv.dirY);
+        ctx.lineTo(cx, py + 5 * conv.dirY);
+        ctx.lineTo(cx + 6, py - 5 * conv.dirY);
+        ctx.stroke();
+      }
+    }
+  }
+
+  ctx.restore();
+}
+
 function initBallastObstacles() {
   ballastObstacles = [
     { x: 9 * GRID_SIZE, y: 10 * GRID_SIZE, vx: 120, vy: 0, radius: 13 },
@@ -739,6 +846,7 @@ function render() {
   drawOceanBackground();
   drawSunkenPirateShip();
   drawGrid();
+  drawConveyors();
   drawTraces();
   if (gameState.started) {
     drawBallastObstacles();
@@ -753,6 +861,7 @@ function gameLoop(timestamp) {
   lastTime = timestamp;
 
   updatePlayer(dt);
+  updateConveyors(dt);
   updateBallastObstacles(dt);
   render();
   requestAnimationFrame(gameLoop);
@@ -788,9 +897,13 @@ function startLevel(levelNum) {
 
   if (levelNum === 2) {
     initBallastObstacles();
+    initConveyors();
   } else {
     ballastObstacles = [];
+    conveyors = [];
   }
+  gameState.conveyorActivationCount = 0;
+  gameState.activeConveyorId = null;
 
   titleOverlay.classList.add('hidden');
   levelCompleteOverlay.classList.add('hidden');
