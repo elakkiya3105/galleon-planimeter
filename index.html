@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Galleon Planimeter</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div class="game-wrapper">
+    <div class="canvas-container">
+      <canvas id="gameCanvas" width="960" height="600"></canvas>
+
+      <!-- Title Screen Overlay -->
+      <div id="titleOverlay" class="overlay">
+        <div class="title-card">
+          <p class="subtitle">Nautical Survey &amp; Area Measurement</p>
+          <h1 class="game-title">Galleon Planimeter</h1>
+          <p class="description">
+            Chart the sunken wreck on the grid. Trace hulls, holds, and treasure zones to calculate their exact area.
+          </p>
+          <button id="startBtn" class="start-btn" type="button">Start Game</button>
+        </div>
+      </div>
+
+      <!-- Level HUD (visible once Level 1 starts) -->
+      <div id="hud" class="hud hidden">
+        <div class="hud-badge">Level <span id="levelNumber">1</span></div>
+        <div class="hud-status" id="hudStatus">Survey Mode Active — Click or trace on the grid</div>
+      </div>
+    </div>
+  </div>
+
+  <script src="game.js"></script>
+</body>
+</html>
