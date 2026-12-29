@@ -9,6 +9,7 @@ const targetAreaEl = document.getElementById('targetArea');
 const currentAreaEl = document.getElementById('currentArea');
 const timerBadgeEl = document.getElementById('timerBadge');
 const timerDisplayEl = document.getElementById('timerDisplay');
+const progressBarEl = document.getElementById('progressBar');
 const hudStatusEl = document.getElementById('hudStatus');
 const levelCompleteOverlay = document.getElementById('levelCompleteOverlay');
 const levelCompleteTitleEl = document.getElementById('levelCompleteTitle');
@@ -829,6 +830,8 @@ function stepPlayer(dCol, dRow) {
           capturedTerritories.push([...tracePath]);
           gameState.capturedArea += area;
           currentAreaEl.textContent = String(gameState.capturedArea);
+          const pct = Math.min(100, Math.round((gameState.capturedArea / gameState.targetArea) * 100));
+          progressBarEl.style.width = ${pct}%;
           if (gameState.capturedArea === gameState.targetArea) {
             gameState.levelCompleted = true;
             if (gameState.level === 1) {
@@ -1057,6 +1060,7 @@ function startLevel(levelNum) {
   levelNumberEl.textContent = String(gameState.level);
   targetAreaEl.textContent = String(gameState.targetArea);
   currentAreaEl.textContent = '0';
+  progressBarEl.style.width = '0%';
   timerDisplayEl.textContent = gameState.timeRemaining !== null ? `${gameState.timeRemaining}s` : '--';
   hudStatusEl.textContent = `Grid (${player.col}, ${player.row}) | Space/Click to trace`;
 }
