@@ -35,7 +35,7 @@ const LEVELS = {
   3: {
     gridSize: 30,
     targetArea: 30,
-    timeLimit: 75,
+    timeLimit: 90,
     deckBounds: { minCol: 6, maxCol: 26, minRow: 8, maxRow: 17 },
     startCol: 16,
     startRow: 12,
@@ -323,6 +323,32 @@ function drawTargetZone() {
   ctx.moveTo(x, y + GRID_SIZE);
   ctx.lineTo(x + size, y + GRID_SIZE);
   ctx.stroke();
+
+  // Guided tracing path around the four boxes with directional arrows
+  ctx.setLineDash([6, 5]);
+  ctx.strokeStyle = 'rgba(255, 228, 161, 0.85)';
+  ctx.lineWidth = 2;
+  ctx.strokeRect(x - 6, y - 6, size + 12, size + 12);
+  ctx.setLineDash([]);
+
+  const drawArrow = (ax, ay, angle) => {
+    ctx.save();
+    ctx.translate(ax, ay);
+    ctx.rotate(angle);
+    ctx.fillStyle = '#ffe4a1';
+    ctx.beginPath();
+    ctx.moveTo(6, 0);
+    ctx.lineTo(-4, -5);
+    ctx.lineTo(-4, 5);
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+  };
+
+  drawArrow(x + size / 2, y - 6, 0);              // Top: right
+  drawArrow(x + size + 6, y + size / 2, Math.PI / 2); // Right: down
+  drawArrow(x + size / 2, y + size + 6, Math.PI);     // Bottom: left
+  drawArrow(x - 6, y + size / 2, -Math.PI / 2);       // Left: up
   ctx.restore();
 }
 
