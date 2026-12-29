@@ -8,20 +8,38 @@ const levelNumberEl = document.getElementById('levelNumber');
 const hudStatusEl = document.getElementById('hudStatus');
 
 const GRID_SIZE = 40;
+const GRID_COLS = canvas.width / GRID_SIZE;  // 24
+const GRID_ROWS = canvas.height / GRID_SIZE; // 15
+
+// Galleon deck survey zone in grid coordinates
+const DECK_BOUNDS = {
+  minCol: 6,
+  maxCol: 18,
+  minRow: 8,
+  maxRow: 12,
+};
 
 const gameState = {
   started: false,
   level: 1,
+  tracing: false,
+  capturedArea: 0,
 };
 
 const player = {
-  x: 470,
-  y: 425,
-  radius: 14,
-  speed: 280, // pixels per second for keyboard movement
-  targetX: null,
-  targetY: null,
+  col: 12,
+  row: 10,
+  x: 12 * GRID_SIZE,
+  y: 10 * GRID_SIZE,
+  radius: 11,
+  moveDelay: 0.11, // seconds between grid steps when holding arrow keys
+  moveTimer: 0,
 };
+
+// Boundary points along grid intersections: [{ col, row }, ...]
+let tracePath = [];
+// Completed territory polygons: [[{ col, row }, ...], ...]
+let capturedTerritories = [];
 
 const keys = {
   ArrowUp: false,
@@ -169,9 +187,11 @@ function drawGrid() {
   const { width, height } = canvas;
   ctx.save();
 
-  for (let x = 0; x <= width; x += GRID_SIZE) {
-    const isMajor = x % (GRID_SIZE * 4) === 0;
-    ctx.strokeStyle = isMajor ? 'rgba(130, 210, 230, 0.3)' : 'rgba(130, 210, 230, 0.14)';
+  // Subtle background grid across the entire canvas
+  for (let c = 0; c <= GRID_COLS; c++) {
+    const x = c * GRID_SIZE;
+    const isMajor = c % 4 === 0;
+    ctx.strokeStyle = isMajor ? 'rgba(130, 210, 230, 0.28)' : 'rgba(130, 210, 230, 0.13)';
     ctx.lineWidth = isMajor ? 1.2 : 0.8;
     ctx.beginPath();
     ctx.moveTo(x, 0);
@@ -179,14 +199,99 @@ function drawGrid() {
     ctx.stroke();
   }
 
-  for (let y = 0; y <= height; y += GRID_SIZE) {
-    const isMajor = y % (GRID_SIZE * 4) === 0;
-    ctx.strokeStyle = isMajor ? 'rgba(130, 210, 230, 0.3)' : 'rgba(130, 210, 230, 0.14)';
+  for (let r = 0; r <= GRID_ROWS; r++) {
+    const y = r * GRID_SIZE;
+    const isMajor = r % 4 === 0;
+    ctx.strokeStyle = isMajor ? 'rgba(130, 210, 230, 0.28)' : 'rgba(130, 210, 230, 0.13)';
     ctx.lineWidth = isMajor ? 1.2 : 0.8;
     ctx.beginPath();
     ctx.moveTo(0, y);
     ctx.lineTo(width, y);
     ctx.stroke();
+  }
+
+  // Highlighted equal-sized grid on the galleon deck
+  const deckX = DECK_BOUNDS.minCol * GRID_SIZE;
+  const deckY = DECK_BOUNDS.minRow * GRID_SIZE;
+  const deckW = (DECK_BOUNDS.maxCol - DECK_BOUNDS.minCol) * GRID_SIZE;
+  const deckH = (DECK_BOUNDS.maxRow - DECK_BOUNDS.minRow) * GRID_SIZE;
+
+  ctx.fillStyle = 'rgba(246, 213, 142, 0.08)';
+  ctx.fillRect(deckX, deckY, deckW, deckH);
+
+  ctx.strokeStyle = 'rgba(246, 213, 142, 0.55)';
+  ctx.lineWidth = 1.4;
+  for (let c = DECK_BOUNDS.minCol; c <= DECK_BOUNDS.maxCol; c++) {
+    const x = c * GRID_SIZE;
+    ctx.beginPath();
+    ctx.moveTo(x, deckY);
+    ctx.lineTo(x, deckY + deckH);
+    ctx.stroke();
+  }
+  for (let r = DECK_BOUNDS.minRow; r <= DECK_BOUNDS.maxRow; r++) {
+    const y = r * GRID_SIZE;
+    ctx.beginPath();
+    ctx.moveTo(deckX, y);
+    ctx.lineTo(deckX + deckW, y);
+    ctx.stroke();
+  }
+
+  ctx.restore();
+}
+
+function calculatePolygonAreaCells(points) {
+  if (points.length < 3) return 0;
+  let sum = 0;
+  for (let i = 0; i < points.length; i++) {
+    const curr = points[i];
+    const next = points[(i + 1) % points.length];
+    sum += curr.col * next.row - next.col * curr.row;
+  }
+  return Math.abs(sum) / 2;
+}
+
+function drawTraces() {
+  ctx.save();
+
+  // Captured territory polygons
+  for (const poly of capturedTerritories) {
+    if (poly.length < 3) continue;
+    ctx.fillStyle = 'rgba(126, 200, 217, 0.28)';
+    ctx.strokeStyle = '#7ec8d9';
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    poly.forEach((pt, idx) => {
+      const px = pt.col * GRID_SIZE;
+      const py = pt.row * GRID_SIZE;
+      if (idx === 0) ctx.moveTo(px, py);
+      else ctx.lineTo(px, py);
+    });
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+  }
+
+  // Active boundary trace along grid lines
+  if (tracePath.length > 0) {
+    ctx.strokeStyle = '#f6d58e';
+    ctx.lineWidth = 3.5;
+    ctx.lineJoin = 'round';
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    tracePath.forEach((pt, idx) => {
+      const px = pt.col * GRID_SIZE;
+      const py = pt.row * GRID_SIZE;
+      if (idx === 0) ctx.moveTo(px, py);
+      else ctx.lineTo(px, py);
+    });
+    ctx.stroke();
+
+    // Start node marker
+    const start = tracePath[0];
+    ctx.fillStyle = '#7ec8d9';
+    ctx.beginPath();
+    ctx.arc(start.col * GRID_SIZE, start.row * GRID_SIZE, 5, 0, Math.PI * 2);
+    ctx.fill();
   }
 
   ctx.restore();
@@ -231,44 +336,81 @@ function drawPlayerCursor() {
   ctx.restore();
 }
 
-function clampPlayerToCanvas() {
-  const margin = player.radius + 4;
-  player.x = Math.max(margin, Math.min(canvas.width - margin, player.x));
-  player.y = Math.max(margin, Math.min(canvas.height - margin, player.y));
+function stepPlayer(dCol, dRow) {
+  const nextCol = Math.max(0, Math.min(GRID_COLS, player.col + dCol));
+  const nextRow = Math.max(0, Math.min(GRID_ROWS, player.row + dRow));
+  if (nextCol === player.col && nextRow === player.row) return;
+
+  player.col = nextCol;
+  player.row = nextRow;
+
+  if (gameState.tracing) {
+    const last = tracePath[tracePath.length - 1];
+    if (!last || last.col !== nextCol || last.row !== nextRow) {
+      // Check if we closed the loop back to the start point
+      if (
+        tracePath.length >= 3 &&
+        nextCol === tracePath[0].col &&
+        nextRow === tracePath[0].row
+      ) {
+        const area = calculatePolygonAreaCells(tracePath);
+        if (area > 0) {
+          capturedTerritories.push([...tracePath]);
+          gameState.capturedArea += area;
+        }
+        tracePath = [];
+        gameState.tracing = false;
+      } else {
+        tracePath.push({ col: nextCol, row: nextRow });
+      }
+    }
+  }
+}
+
+function toggleTrace() {
+  if (!gameState.started) return;
+  if (!gameState.tracing) {
+    gameState.tracing = true;
+    tracePath = [{ col: player.col, row: player.row }];
+  } else {
+    gameState.tracing = false;
+    tracePath = [];
+  }
 }
 
 function updatePlayer(dt) {
   if (!gameState.started) return;
 
-  let dx = 0;
-  let dy = 0;
-  if (keys.ArrowLeft) dx -= 1;
-  if (keys.ArrowRight) dx += 1;
-  if (keys.ArrowUp) dy -= 1;
-  if (keys.ArrowDown) dy += 1;
+  player.moveTimer = Math.max(0, player.moveTimer - dt);
 
-  if (dx !== 0 || dy !== 0) {
-    // Keyboard takes priority; clear mouse target
-    player.targetX = null;
-    player.targetY = null;
-    const len = Math.hypot(dx, dy);
-    player.x += (dx / len) * player.speed * dt;
-    player.y += (dy / len) * player.speed * dt;
-  } else if (player.targetX !== null && player.targetY !== null) {
-    // Smoothly follow mouse target
-    const lerpFactor = Math.min(1, 12 * dt);
-    player.x += (player.targetX - player.x) * lerpFactor;
-    player.y += (player.targetY - player.y) * lerpFactor;
+  let dCol = 0;
+  let dRow = 0;
+  if (keys.ArrowLeft) dCol = -1;
+  else if (keys.ArrowRight) dCol = 1;
+  else if (keys.ArrowUp) dRow = -1;
+  else if (keys.ArrowDown) dRow = 1;
+
+  if ((dCol !== 0 || dRow !== 0) && player.moveTimer === 0) {
+    stepPlayer(dCol, dRow);
+    player.moveTimer = player.moveDelay;
   }
 
-  clampPlayerToCanvas();
-  hudStatusEl.textContent = `Level 1: Cursor (${Math.round(player.x)}, ${Math.round(player.y)})`;
+  // Smoothly interpolate visual cursor to the current grid intersection
+  const targetX = player.col * GRID_SIZE;
+  const targetY = player.row * GRID_SIZE;
+  const lerpFactor = Math.min(1, 18 * dt);
+  player.x += (targetX - player.x) * lerpFactor;
+  player.y += (targetY - player.y) * lerpFactor;
+
+  const modeLabel = gameState.tracing ? 'TRACING (Space/Click to cancel)' : 'Space/Click to trace';
+  hudStatusEl.textContent = `Grid (${player.col}, ${player.row}) | Territory: ${gameState.capturedArea} cells | ${modeLabel}`;
 }
 
 function render() {
   drawOceanBackground();
   drawSunkenPirateShip();
   drawGrid();
+  drawTraces();
   if (gameState.started) {
     drawPlayerCursor();
   }
@@ -298,6 +440,9 @@ window.addEventListener('keydown', (e) => {
     if (gameState.started) {
       e.preventDefault();
     }
+  } else if (e.code === 'Space' && gameState.started) {
+    e.preventDefault();
+    toggleTrace();
   }
 });
 
@@ -312,8 +457,19 @@ canvas.addEventListener('mousemove', (e) => {
   const rect = canvas.getBoundingClientRect();
   const scaleX = canvas.width / rect.width;
   const scaleY = canvas.height / rect.height;
-  player.targetX = (e.clientX - rect.left) * scaleX;
-  player.targetY = (e.clientY - rect.top) * scaleY;
+  const mouseCol = Math.round(((e.clientX - rect.left) * scaleX) / GRID_SIZE);
+  const mouseRow = Math.round(((e.clientY - rect.top) * scaleY) / GRID_SIZE);
+
+  // Move one step at a time along grid lines toward the hovered intersection
+  if (mouseCol !== player.col) {
+    stepPlayer(Math.sign(mouseCol - player.col), 0);
+  } else if (mouseRow !== player.row) {
+    stepPlayer(0, Math.sign(mouseRow - player.row));
+  }
+});
+
+canvas.addEventListener('click', () => {
+  toggleTrace();
 });
 
 startBtn.addEventListener('click', startLevel1);
