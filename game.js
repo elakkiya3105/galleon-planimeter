@@ -24,6 +24,8 @@ const gameState = {
   level: 1,
   tracing: false,
   capturedArea: 0,
+  completionMessage: '',
+  completionTimer: 0,
 };
 
 const player = {
@@ -34,6 +36,12 @@ const player = {
   radius: 11,
   moveDelay: 0.11, // seconds between grid steps when holding arrow keys
   moveTimer: 0,
+};
+
+// Moveable boundary wheels on the galleon deck
+const boundaryWheels = {
+  pivot: { x: 9 * GRID_SIZE, y: 10 * GRID_SIZE, angle: 0 },
+  tracer: { x: 12 * GRID_SIZE, y: 10 * GRID_SIZE, angle: 0 },
 };
 
 // Boundary points along grid intersections: [{ col, row }, ...]
@@ -273,8 +281,10 @@ function drawTraces() {
 
   // Active boundary trace along grid lines
   if (tracePath.length > 0) {
-    ctx.strokeStyle = '#f6d58e';
-    ctx.lineWidth = 3.5;
+    ctx.shadowColor = '#f6d58e';
+    ctx.shadowBlur = 10;
+    ctx.strokeStyle = '#ffe4a1';
+    ctx.lineWidth = 4;
     ctx.lineJoin = 'round';
     ctx.lineCap = 'round';
     ctx.beginPath();
@@ -285,14 +295,80 @@ function drawTraces() {
       else ctx.lineTo(px, py);
     });
     ctx.stroke();
+    ctx.shadowBlur = 0;
 
-    // Start node marker
+    // Highlight each traced grid node
+    ctx.fillStyle = '#f6d58e';
+    for (let i = 1; i < tracePath.length; i++) {
+      ctx.beginPath();
+      ctx.arc(tracePath[i].col * GRID_SIZE, tracePath[i].row * GRID_SIZE, 3.5, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Start node marker (pulse/ring to show where to close the loop)
     const start = tracePath[0];
+    ctx.strokeStyle = '#7ec8d9';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(start.col * GRID_SIZE, start.row * GRID_SIZE, 8, 0, Math.PI * 2);
+    ctx.stroke();
     ctx.fillStyle = '#7ec8d9';
     ctx.beginPath();
-    ctx.arc(start.col * GRID_SIZE, start.row * GRID_SIZE, 5, 0, Math.PI * 2);
+    ctx.arc(start.col * GRID_SIZE, start.row * GRID_SIZE, 4, 0, Math.PI * 2);
     ctx.fill();
   }
+
+  ctx.restore();
+}
+
+function drawWheel(wheel, radius, spokeColor) {
+  ctx.save();
+  ctx.translate(wheel.x, wheel.y);
+  ctx.rotate(wheel.angle);
+
+  // Outer brass rim
+  ctx.strokeStyle = '#c59337';
+  ctx.lineWidth = 3;
+  ctx.fillStyle = 'rgba(35, 24, 12, 0.85)';
+  ctx.beginPath();
+  ctx.arc(0, 0, radius, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+
+  // Rotating spokes
+  ctx.strokeStyle = spokeColor;
+  ctx.lineWidth = 1.8;
+  for (let i = 0; i < 4; i++) {
+    const a = (i * Math.PI) / 4;
+    ctx.beginPath();
+    ctx.moveTo(Math.cos(a) * -radius, Math.sin(a) * -radius);
+    ctx.lineTo(Math.cos(a) * radius, Math.sin(a) * radius);
+    ctx.stroke();
+  }
+
+  // Hub
+  ctx.fillStyle = '#ffe4a1';
+  ctx.beginPath();
+  ctx.arc(0, 0, 3, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.restore();
+}
+
+function drawBoundaryWheels() {
+  const { pivot, tracer } = boundaryWheels;
+  ctx.save();
+
+  // Brass planimeter arm connecting pivot wheel and tracer wheel
+  ctx.strokeStyle = 'rgba(197, 147, 55, 0.75)';
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.moveTo(pivot.x, pivot.y);
+  ctx.lineTo(tracer.x, tracer.y);
+  ctx.stroke();
+
+  drawWheel(pivot, 12, '#d4a853');
+  drawWheel(tracer, 10, '#7ec8d9');
 
   ctx.restore();
 }
@@ -357,6 +433,8 @@ function stepPlayer(dCol, dRow) {
         if (area > 0) {
           capturedTerritories.push([...tracePath]);
           gameState.capturedArea += area;
+          gameState.completionMessage = `Boundary Completed! +${area} cells`;
+          gameState.completionTimer = 2.5;
         }
         tracePath = [];
         gameState.tracing = false;
@@ -399,10 +477,45 @@ function updatePlayer(dt) {
   const targetX = player.col * GRID_SIZE;
   const targetY = player.row * GRID_SIZE;
   const lerpFactor = Math.min(1, 18 * dt);
+  const prevX = player.x;
+  const prevY = player.y;
   player.x += (targetX - player.x) * lerpFactor;
   player.y += (targetY - player.y) * lerpFactor;
 
-  const modeLabel = gameState.tracing ? 'TRACING (Space/Click to cancel)' : 'Space/Click to trace';
+  // Move and rotate the boundary wheels along with the player
+  const movedDist = Math.hypot(player.x - prevX, player.y - prevY);
+  boundaryWheels.tracer.x = player.x;
+  boundaryWheels.tracer.y = player.y;
+  boundaryWheels.tracer.angle += movedDist * 0.08;
+
+  // Keep pivot wheel gently following on the galleon deck
+  const pivotTargetX = Math.max(
+    DECK_BOUNDS.minCol * GRID_SIZE,
+    Math.min(DECK_BOUNDS.maxCol * GRID_SIZE, player.x - GRID_SIZE * 2)
+  );
+  const pivotTargetY = Math.max(
+    DECK_BOUNDS.minRow * GRID_SIZE,
+    Math.min(DECK_BOUNDS.maxRow * GRID_SIZE, player.y)
+  );
+  const prevPivotX = boundaryWheels.pivot.x;
+  const prevPivotY = boundaryWheels.pivot.y;
+  boundaryWheels.pivot.x += (pivotTargetX - boundaryWheels.pivot.x) * Math.min(1, 4 * dt);
+  boundaryWheels.pivot.y += (pivotTargetY - boundaryWheels.pivot.y) * Math.min(1, 4 * dt);
+  boundaryWheels.pivot.angle += Math.hypot(
+    boundaryWheels.pivot.x - prevPivotX,
+    boundaryWheels.pivot.y - prevPivotY
+  ) * 0.06;
+
+  if (gameState.completionTimer > 0) {
+    gameState.completionTimer = Math.max(0, gameState.completionTimer - dt);
+  }
+
+  const modeLabel =
+    gameState.completionTimer > 0
+      ? gameState.completionMessage
+      : gameState.tracing
+        ? 'TRACING (Return to cyan ring to close)'
+        : 'Space/Click to trace';
   hudStatusEl.textContent = `Grid (${player.col}, ${player.row}) | Territory: ${gameState.capturedArea} cells | ${modeLabel}`;
 }
 
@@ -412,6 +525,7 @@ function render() {
   drawGrid();
   drawTraces();
   if (gameState.started) {
+    drawBoundaryWheels();
     drawPlayerCursor();
   }
 }
