@@ -806,8 +806,13 @@ function stepPlayer(dCol, dRow) {
               levelCompleteTitleEl.textContent = 'Level 3 Completed!';
               levelCompleteDescEl.innerHTML = `You enclosed all four boxes! Level 4 is now unlocked!`;
               nextLevelBtn.textContent = 'Next Level (Level 4)';
-            } else {
+            } else if (gameState.level === 4) {
+              gameState.unlockedLevel = 5;
               levelCompleteTitleEl.textContent = 'Level 4 Completed!';
+              levelCompleteDescEl.innerHTML = `You enclosed 6 cells! Level 5 is now unlocked!`;
+              nextLevelBtn.textContent = 'Next Level (Level 5)';
+            } else {
+              levelCompleteTitleEl.textContent = 'Level 5 Completed!';
               levelCompleteDescEl.innerHTML = `You mastered all levels with <strong>${gameState.targetArea}</strong> cells!`;
               nextLevelBtn.textContent = 'Play Again (Level 1)';
             }
