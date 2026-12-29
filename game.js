@@ -589,7 +589,7 @@ function isPointOnConveyor(col, row, conv) {
 }
 
 function updateConveyors(dt) {
-  if ((gameState.level !== 2 && gameState.level !== 4 && gameState.level !== 5) || !gameState.started || gameState.levelCompleted) return;
+  if ((gameState.level !== 2 && gameState.level !== 3 && gameState.level !== 4 && gameState.level !== 5) || !gameState.started || gameState.levelCompleted) return;
 
   let currentConv = null;
   for (const conv of conveyors) {
@@ -679,6 +679,15 @@ function drawConveyors() {
 }
 
 function initBallastObstacles(levelNum) {
+  if (levelNum === 3) {
+    ballastObstacles = [
+      { x: 4 * GRID_SIZE, y: 3 * GRID_SIZE, vx: 85, vy: 0, radius: 13 },
+      { x: 12 * GRID_SIZE, y: 7 * GRID_SIZE, vx: -95, vy: 0, radius: 13 },
+      { x: 5 * GRID_SIZE, y: 5 * GRID_SIZE, length: 54, angle: 0, rotSpeed: 1.4, isBarrier: true },
+      { x: 11 * GRID_SIZE, y: 5 * GRID_SIZE, length: 54, angle: Math.PI / 2, rotSpeed: -1.4, isBarrier: true },
+    ];
+    return;
+  }
   if (levelNum === 4) {
     ballastObstacles = [
       { x: 8 * GRID_SIZE, y: 14 * GRID_SIZE, vx: 65, vy: 0, radius: 14, angle: 0, isWheel: true },
@@ -701,14 +710,55 @@ function initBallastObstacles(levelNum) {
 }
 
 function updateBallastObstacles(dt) {
-  if ((gameState.level !== 2 && gameState.level !== 4 && gameState.level !== 5) || !gameState.started || gameState.levelCompleted) return;
+  if ((gameState.level !== 2 && gameState.level !== 3 && gameState.level !== 4 && gameState.level !== 5) || !gameState.started || gameState.levelCompleted) return;
 
   const minX = DECK_BOUNDS.minCol * GRID_SIZE;
   const maxX = DECK_BOUNDS.maxCol * GRID_SIZE;
   const minY = DECK_BOUNDS.minRow * GRID_SIZE;
   const maxY = DECK_BOUNDS.maxRow * GRID_SIZE;
 
+  if (gameState.level === 3) {
+    // Narrow pathway guide walls (clear of START and 2x2 target goal)
+    ctx.fillStyle = 'rgba(42, 28, 16, 0.85)';
+    ctx.strokeStyle = '#8c6d3b';
+    ctx.lineWidth = 2;
+    ctx.fillRect(2 * GRID_SIZE, 2 * GRID_SIZE, 4 * GRID_SIZE, 14);
+    ctx.strokeRect(2 * GRID_SIZE, 2 * GRID_SIZE, 4 * GRID_SIZE, 14);
+    ctx.fillRect(10 * GRID_SIZE, 8 * GRID_SIZE - 14, 4 * GRID_SIZE, 14);
+    ctx.strokeRect(10 * GRID_SIZE, 8 * GRID_SIZE - 14, 4 * GRID_SIZE, 14);
+  }
   for (const obs of ballastObstacles) {
+    if (obs.isBarrier) {
+      ctx.save();
+      ctx.translate(obs.x, obs.y);
+      ctx.rotate(obs.angle);
+      ctx.fillStyle = '#d96b43';
+      ctx.strokeStyle = '#ffe4a1';
+      ctx.lineWidth = 2;
+      ctx.fillRect(-obs.length / 2, -5, obs.length, 10);
+      ctx.strokeRect(-obs.length / 2, -5, obs.length, 10);
+      ctx.restore();
+      continue;
+    }
+    if (obs.isBarrier) {
+      obs.angle += obs.rotSpeed * dt;
+      const dx = player.x - obs.x;
+      const dy = player.y - obs.y;
+      const cos = Math.cos(-obs.angle);
+      const sin = Math.sin(-obs.angle);
+      const localX = dx * cos - dy * sin;
+      const localY = dx * sin + dy * cos;
+      if (Math.abs(localX) < obs.length / 2 + player.radius - 3 && Math.abs(localY) < 6 + player.radius - 3) {
+        gameState.levelCompleted = true;
+        gameState.levelFailed = true;
+        levelCompleteTitleEl.textContent = 'Game Over';
+        levelCompleteDescEl.innerHTML = 'You hit a rotating barrier!';
+        nextLevelBtn.textContent = 'Retry';
+        levelCompleteOverlay.classList.remove('hidden');
+        break;
+      }
+      continue;
+    }
     obs.x += obs.vx * dt;
     obs.y += obs.vy * dt;
 
@@ -743,7 +793,29 @@ function drawBallastObstacles() {
   if (gameState.level !== 2) return;
   ctx.save();
 
+  if (gameState.level === 3) {
+    // Narrow pathway guide walls (clear of START and 2x2 target goal)
+    ctx.fillStyle = 'rgba(42, 28, 16, 0.85)';
+    ctx.strokeStyle = '#8c6d3b';
+    ctx.lineWidth = 2;
+    ctx.fillRect(2 * GRID_SIZE, 2 * GRID_SIZE, 4 * GRID_SIZE, 14);
+    ctx.strokeRect(2 * GRID_SIZE, 2 * GRID_SIZE, 4 * GRID_SIZE, 14);
+    ctx.fillRect(10 * GRID_SIZE, 8 * GRID_SIZE - 14, 4 * GRID_SIZE, 14);
+    ctx.strokeRect(10 * GRID_SIZE, 8 * GRID_SIZE - 14, 4 * GRID_SIZE, 14);
+  }
   for (const obs of ballastObstacles) {
+    if (obs.isBarrier) {
+      ctx.save();
+      ctx.translate(obs.x, obs.y);
+      ctx.rotate(obs.angle);
+      ctx.fillStyle = '#d96b43';
+      ctx.strokeStyle = '#ffe4a1';
+      ctx.lineWidth = 2;
+      ctx.fillRect(-obs.length / 2, -5, obs.length, 10);
+      ctx.strokeRect(-obs.length / 2, -5, obs.length, 10);
+      ctx.restore();
+      continue;
+    }
     // Subtle danger aura
     ctx.fillStyle = 'rgba(220, 80, 60, 0.22)';
     ctx.beginPath();
