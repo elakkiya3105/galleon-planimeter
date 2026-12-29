@@ -301,19 +301,26 @@ function drawSunkenPirateShip() {
 }
 
 function drawTargetZone() {
-  const startCol = Math.floor(GRID_COLS / 2) - 1;
+  const cols = gameState.level === 4 ? 3 : 2;
+  const rows = 2;
+  const startCol = Math.floor(GRID_COLS / 2) - Math.floor(cols / 2);
   const startRow = Math.floor(GRID_ROWS / 2) - 1;
   const x = startCol * GRID_SIZE;
   const y = startRow * GRID_SIZE;
-  const size = GRID_SIZE * 2;
+  const w = GRID_SIZE * cols;
+  const h = GRID_SIZE * rows;
+  const size = w; // used by guided path below
 
   ctx.save();
   ctx.fillStyle = 'rgba(57, 255, 20, 0.14)';
-  ctx.fillRect(x, y, size, size);
+  ctx.fillRect(x, y, w, h);
 
+  ctx.shadowColor = '#39ff14';
+  ctx.shadowBlur = gameState.level === 4 ? 14 : 0;
   ctx.strokeStyle = '#39ff14';
   ctx.lineWidth = 3;
-  ctx.strokeRect(x, y, size, size);
+  ctx.strokeRect(x, y, w, h);
+  ctx.shadowBlur = 0;
 
   // Inner 2x2 cell dividers
   ctx.lineWidth = 1.5;
