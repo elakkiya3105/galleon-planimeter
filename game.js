@@ -7,6 +7,8 @@ const hud = document.getElementById('hud');
 const levelNumberEl = document.getElementById('levelNumber');
 const targetAreaEl = document.getElementById('targetArea');
 const currentAreaEl = document.getElementById('currentArea');
+const timerBadgeEl = document.getElementById('timerBadge');
+const timerDisplayEl = document.getElementById('timerDisplay');
 const hudStatusEl = document.getElementById('hudStatus');
 const levelCompleteOverlay = document.getElementById('levelCompleteOverlay');
 const levelCompleteTitleEl = document.getElementById('levelCompleteTitle');
@@ -25,7 +27,16 @@ const LEVELS = {
   2: {
     gridSize: 30, // Larger grid: 32 x 20 = 640 cells
     targetArea: 24,
+    timeLimit: 60,
     deckBounds: { minCol: 7, maxCol: 25, minRow: 9, maxRow: 16 },
+    startCol: 16,
+    startRow: 12,
+  },
+  3: {
+    gridSize: 30,
+    targetArea: 30,
+    timeLimit: 75,
+    deckBounds: { minCol: 6, maxCol: 26, minRow: 8, maxRow: 17 },
     startCol: 16,
     startRow: 12,
   },
@@ -44,6 +55,7 @@ const gameState = {
   tracing: false,
   targetArea: LEVELS[1].targetArea,
   capturedArea: 0,
+  timeRemaining: null,
   completionMessage: '',
   completionTimer: 0,
   warningMessage: '',
@@ -719,9 +731,14 @@ function stepPlayer(dCol, dRow) {
               levelCompleteTitleEl.textContent = 'Level 1 Completed!';
               levelCompleteDescEl.innerHTML = `You reached the exact target area of <strong>${gameState.targetArea}</strong> cells. Level 2 is now unlocked!`;
               nextLevelBtn.textContent = 'Next Level (Level 2)';
-            } else {
+            } else if (gameState.level === 2) {
+              gameState.unlockedLevel = 3;
               levelCompleteTitleEl.textContent = 'Level 2 Completed!';
-              levelCompleteDescEl.innerHTML = `You mastered the flagship survey with <strong>${gameState.targetArea}</strong> cells!`;
+              levelCompleteDescEl.innerHTML = `Success! You reached <strong>${gameState.targetArea}</strong> cells within the time limit. Level 3 is now unlocked!`;
+              nextLevelBtn.textContent = 'Next Level (Level 3)';
+            } else {
+              levelCompleteTitleEl.textContent = 'Level 3 Completed!';
+              levelCompleteDescEl.innerHTML = `You mastered all levels with <strong>${gameState.targetArea}</strong> cells!`;
               nextLevelBtn.textContent = 'Play Again (Level 1)';
             }
             levelCompleteOverlay.classList.remove('hidden');
@@ -754,6 +771,19 @@ function toggleTrace() {
 
 function updatePlayer(dt) {
   if (!gameState.started || gameState.levelCompleted) return;
+
+  if (gameState.timeRemaining !== null) {
+    gameState.timeRemaining = Math.max(0, gameState.timeRemaining - dt);
+    timerDisplayEl.textContent = `${Math.ceil(gameState.timeRemaining)}s`;
+    if (gameState.timeRemaining === 0) {
+      gameState.levelCompleted = true;
+      levelCompleteTitleEl.textContent = "Time's Up!";
+      levelCompleteDescEl.innerHTML = `You ran out of time before reaching <strong>${gameState.targetArea}</strong> cells.`;
+      nextLevelBtn.textContent = `Retry Level ${gameState.level}`;
+      levelCompleteOverlay.classList.remove('hidden');
+      return;
+    }
+  }
 
   player.moveTimer = Math.max(0, player.moveTimer - dt);
 
@@ -880,6 +910,7 @@ function startLevel(levelNum) {
   gameState.tracing = false;
   gameState.targetArea = cfg.targetArea;
   gameState.capturedArea = 0;
+  gameState.timeRemaining = cfg.timeLimit ?? null;
   gameState.completionMessage = '';
   gameState.completionTimer = 0;
   tracePath = [];
@@ -911,6 +942,7 @@ function startLevel(levelNum) {
   levelNumberEl.textContent = String(gameState.level);
   targetAreaEl.textContent = String(gameState.targetArea);
   currentAreaEl.textContent = '0';
+  timerDisplayEl.textContent = gameState.timeRemaining !== null ? `${gameState.timeRemaining}s` : '--';
   hudStatusEl.textContent = `Grid (${player.col}, ${player.row}) | Space/Click to trace`;
 }
 
@@ -954,8 +986,12 @@ canvas.addEventListener('click', () => {
 
 startBtn.addEventListener('click', () => startLevel(1));
 nextLevelBtn.addEventListener('click', () => {
-  if (gameState.level === 1 && gameState.unlockedLevel >= 2) {
+  if (gameState.timeRemaining === 0) {
+    startLevel(gameState.level);
+  } else if (gameState.level === 1 && gameState.unlockedLevel >= 2) {
     startLevel(2);
+  } else if (gameState.level === 2 && gameState.unlockedLevel >= 3) {
+    startLevel(3);
   } else {
     startLevel(1);
   }
