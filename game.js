@@ -68,6 +68,8 @@ const boundaryWheels = {
 let tracePath = [];
 // Completed territory polygons: [[{ col, row }, ...], ...]
 let capturedTerritories = [];
+// Moving ballast obstacles for Level 2
+let ballastObstacles = [];
 
 const keys = {
   ArrowUp: false,
@@ -444,6 +446,82 @@ function drawWheel(wheel, radius, spokeColor) {
   ctx.restore();
 }
 
+function initBallastObstacles() {
+  ballastObstacles = [
+    { x: 9 * GRID_SIZE, y: 10 * GRID_SIZE, vx: 120, vy: 0, radius: 13 },
+    { x: 22 * GRID_SIZE, y: 12 * GRID_SIZE, vx: -165, vy: 0, radius: 13 },
+    { x: 13 * GRID_SIZE, y: 14 * GRID_SIZE, vx: 0, vy: -140, radius: 13 },
+    { x: 19 * GRID_SIZE, y: 9 * GRID_SIZE, vx: 0, vy: 185, radius: 13 },
+  ];
+}
+
+function updateBallastObstacles(dt) {
+  if (gameState.level !== 2 || !gameState.started || gameState.levelCompleted) return;
+
+  const minX = DECK_BOUNDS.minCol * GRID_SIZE;
+  const maxX = DECK_BOUNDS.maxCol * GRID_SIZE;
+  const minY = DECK_BOUNDS.minRow * GRID_SIZE;
+  const maxY = DECK_BOUNDS.maxRow * GRID_SIZE;
+
+  for (const obs of ballastObstacles) {
+    obs.x += obs.vx * dt;
+    obs.y += obs.vy * dt;
+
+    if (obs.x <= minX || obs.x >= maxX) {
+      obs.vx *= -1;
+      obs.x = Math.max(minX, Math.min(maxX, obs.x));
+    }
+    if (obs.y <= minY || obs.y >= maxY) {
+      obs.vy *= -1;
+      obs.y = Math.max(minY, Math.min(maxY, obs.y));
+    }
+
+    // Check collision with player cursor
+    const dist = Math.hypot(player.x - obs.x, player.y - obs.y);
+    if (dist < player.radius + obs.radius - 2) {
+      gameState.tracing = false;
+      tracePath = [];
+      player.col = LEVELS[2].startCol;
+      player.row = LEVELS[2].startRow;
+      player.x = player.col * GRID_SIZE;
+      player.y = player.row * GRID_SIZE;
+      gameState.completionMessage = 'Hit by ballast! Trace reset — avoid obstacles';
+      gameState.completionTimer = 2.0;
+      break;
+    }
+  }
+}
+
+function drawBallastObstacles() {
+  if (gameState.level !== 2) return;
+  ctx.save();
+
+  for (const obs of ballastObstacles) {
+    // Subtle danger aura
+    ctx.fillStyle = 'rgba(220, 80, 60, 0.22)';
+    ctx.beginPath();
+    ctx.arc(obs.x, obs.y, obs.radius + 5, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Iron ballast sphere
+    ctx.fillStyle = '#2c3036';
+    ctx.strokeStyle = '#d96b43';
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    ctx.arc(obs.x, obs.y, obs.radius, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    // Highlight
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.28)';
+    ctx.beginPath();
+    ctx.arc(obs.x - 4, obs.y - 4, 3.5, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  ctx.restore();
+}
+
 function drawBoundaryWheels() {
   const { pivot, tracer } = boundaryWheels;
   ctx.save();
@@ -632,6 +710,7 @@ function render() {
   drawGrid();
   drawTraces();
   if (gameState.started) {
+    drawBallastObstacles();
     drawBoundaryWheels();
     drawPlayerCursor();
   }
@@ -642,6 +721,7 @@ function gameLoop(timestamp) {
   lastTime = timestamp;
 
   updatePlayer(dt);
+  updateBallastObstacles(dt);
   render();
   requestAnimationFrame(gameLoop);
 }
@@ -673,6 +753,12 @@ function startLevel(levelNum) {
   boundaryWheels.pivot.y = cfg.startRow * GRID_SIZE;
   boundaryWheels.tracer.x = player.x;
   boundaryWheels.tracer.y = player.y;
+
+  if (levelNum === 2) {
+    initBallastObstacles();
+  } else {
+    ballastObstacles = [];
+  }
 
   titleOverlay.classList.add('hidden');
   levelCompleteOverlay.classList.add('hidden');
