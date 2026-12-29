@@ -300,6 +300,32 @@ function drawSunkenPirateShip() {
   ctx.restore();
 }
 
+function drawTargetZone() {
+  const startCol = Math.floor(GRID_COLS / 2) - 1;
+  const startRow = Math.floor(GRID_ROWS / 2) - 1;
+  const x = startCol * GRID_SIZE;
+  const y = startRow * GRID_SIZE;
+  const size = GRID_SIZE * 2;
+
+  ctx.save();
+  ctx.fillStyle = 'rgba(57, 255, 20, 0.14)';
+  ctx.fillRect(x, y, size, size);
+
+  ctx.strokeStyle = '#39ff14';
+  ctx.lineWidth = 3;
+  ctx.strokeRect(x, y, size, size);
+
+  // Inner 2x2 cell dividers
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.moveTo(x + GRID_SIZE, y);
+  ctx.lineTo(x + GRID_SIZE, y + size);
+  ctx.moveTo(x, y + GRID_SIZE);
+  ctx.lineTo(x + size, y + GRID_SIZE);
+  ctx.stroke();
+  ctx.restore();
+}
+
 function drawGrid() {
   const { width, height } = canvas;
   ctx.save();
