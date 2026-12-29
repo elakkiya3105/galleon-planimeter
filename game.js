@@ -69,6 +69,7 @@ const gameState = {
   level: 1,
   unlockedLevel: 1,
   levelCompleted: false,
+  levelFailed: false,
   tracing: false,
   targetArea: LEVELS[1].targetArea,
   capturedArea: 0,
@@ -930,11 +931,12 @@ function updatePlayer(dt) {
   if (gameState.timeRemaining !== null) {
     gameState.timeRemaining = Math.max(0, gameState.timeRemaining - dt);
     timerDisplayEl.textContent = `${Math.ceil(gameState.timeRemaining)}s`;
-    if (gameState.timeRemaining === 0) {
+    if (gameState.levelFailed || gameState.timeRemaining === 0) {
       gameState.levelCompleted = true;
-      levelCompleteTitleEl.textContent = "Time's Up!";
+      gameState.levelFailed = true;
+      levelCompleteTitleEl.textContent = 'Game Over';
       levelCompleteDescEl.innerHTML = `You ran out of time before reaching <strong>${gameState.targetArea}</strong> cells.`;
-      nextLevelBtn.textContent = `Retry Level ${gameState.level}`;
+      nextLevelBtn.textContent = 'Retry';
       levelCompleteOverlay.classList.remove('hidden');
       return;
     }
@@ -1087,6 +1089,7 @@ function startLevel(levelNum) {
   gameState.started = true;
   gameState.level = levelNum;
   gameState.levelCompleted = false;
+  gameState.levelFailed = false;
   gameState.tracing = false;
   gameState.targetArea = cfg.targetArea;
   gameState.capturedArea = 0;
@@ -1171,7 +1174,7 @@ startBtn.addEventListener('click', () => {
   startLevel(1);
 });
 nextLevelBtn.addEventListener('click', () => {
-  if (gameState.timeRemaining === 0) {
+  if (gameState.levelFailed || gameState.timeRemaining === 0) {
     startLevel(gameState.level);
   } else if (gameState.level === 1 && gameState.unlockedLevel >= 2) {
     startLevel(2);
