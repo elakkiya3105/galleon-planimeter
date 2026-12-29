@@ -830,6 +830,12 @@ function stepPlayer(dCol, dRow) {
   const nextRow = Math.max(0, Math.min(GRID_ROWS, player.row + dRow));
   if (nextCol === player.col && nextRow === player.row) return;
 
+  const cfg = LEVELS[gameState.level] || LEVELS[1];
+  if (!gameState.tracing && player.col === cfg.startCol && player.row === cfg.startRow) {
+    gameState.tracing = true;
+    tracePath = [{ col: player.col, row: player.row }];
+  }
+
   player.col = nextCol;
   player.row = nextRow;
 
@@ -848,7 +854,7 @@ function stepPlayer(dCol, dRow) {
           gameState.capturedArea += area;
           currentAreaEl.textContent = String(gameState.capturedArea);
           const pct = Math.min(100, Math.round((gameState.capturedArea / gameState.targetArea) * 100));
-          progressBarEl.style.width = ${ pct }%;
+          progressBarEl.style.width = `${pct}%`;
           if (gameState.capturedArea === gameState.targetArea) {
             gameState.levelCompleted = true;
             if (gameState.level === 1) {
@@ -887,8 +893,14 @@ function stepPlayer(dCol, dRow) {
             levelCompleteOverlay.classList.remove('hidden');
             gameState.completionMessage = `Level ${gameState.level} Completed!`;
             gameState.completionTimer = 3;
-          } else {
-            gameState.completionMessage = `Boundary Completed! +${area} cells`;
+          } else if (gameState.capturedArea > gameState.targetArea) {
+            gameState.capturedArea = 0;
+            capturedTerritories = [];
+            currentAreaEl.textContent = '0';
+            progressBarEl.style.width = '0%';
+            gameState.warningMessage = `Overshot ${gameState.targetArea} cells! Area reset — try again.`;
+            gameState.warningTimer = 2.5;
+          } else {            gameState.completionMessage = `Boundary Completed! +${area} cells`;
             gameState.completionTimer = 2.5;
           }
         }
@@ -1047,7 +1059,6 @@ function render() {
   drawTraces();
   if (gameState.started) {
     drawBallastObstacles();
-    drawBoundaryWheels();
     drawPlayerCursor();
     drawWarningBanner();
   }
@@ -1066,6 +1077,7 @@ function gameLoop(timestamp) {
 }
 
 function startLevel(levelNum) {
+  console.log('[Galleon Planimeter] startLevel called:', levelNum);
   const cfg = LEVELS[levelNum] || LEVELS[1];
   GRID_SIZE = cfg.gridSize;
   GRID_COLS = canvas.width / GRID_SIZE;
@@ -1154,7 +1166,10 @@ canvas.addEventListener('click', () => {
   toggleTrace();
 });
 
-startBtn.addEventListener('click', () => startLevel(1));
+startBtn.addEventListener('click', () => {
+  console.log('[Galleon Planimeter] Start Game button clicked');
+  startLevel(1);
+});
 nextLevelBtn.addEventListener('click', () => {
   if (gameState.timeRemaining === 0) {
     startLevel(gameState.level);
