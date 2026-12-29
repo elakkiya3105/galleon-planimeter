@@ -14,6 +14,24 @@ const gameState = {
   level: 1,
 };
 
+const player = {
+  x: 470,
+  y: 425,
+  radius: 14,
+  speed: 280, // pixels per second for keyboard movement
+  targetX: null,
+  targetY: null,
+};
+
+const keys = {
+  ArrowUp: false,
+  ArrowDown: false,
+  ArrowLeft: false,
+  ArrowRight: false,
+};
+
+let lastTime = 0;
+
 function drawOceanBackground() {
   const { width, height } = canvas;
 
@@ -174,10 +192,95 @@ function drawGrid() {
   ctx.restore();
 }
 
+function drawPlayerCursor() {
+  const { x, y, radius } = player;
+  ctx.save();
+
+  // Outer brass ring
+  ctx.strokeStyle = '#f6d58e';
+  ctx.lineWidth = 2.5;
+  ctx.beginPath();
+  ctx.arc(x, y, radius, 0, Math.PI * 2);
+  ctx.stroke();
+
+  // Inner glow
+  ctx.fillStyle = 'rgba(246, 213, 142, 0.18)';
+  ctx.fill();
+
+  // Crosshair ticks
+  ctx.strokeStyle = '#7ec8d9';
+  ctx.lineWidth = 1.8;
+  const tick = 6;
+  ctx.beginPath();
+  ctx.moveTo(x - radius - tick, y);
+  ctx.lineTo(x - radius + 4, y);
+  ctx.moveTo(x + radius - 4, y);
+  ctx.lineTo(x + radius + tick, y);
+  ctx.moveTo(x, y - radius - tick);
+  ctx.lineTo(x, y - radius + 4);
+  ctx.moveTo(x, y + radius - 4);
+  ctx.lineTo(x, y + radius + tick);
+  ctx.stroke();
+
+  // Center dot
+  ctx.fillStyle = '#ffe4a1';
+  ctx.beginPath();
+  ctx.arc(x, y, 3, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.restore();
+}
+
+function clampPlayerToCanvas() {
+  const margin = player.radius + 4;
+  player.x = Math.max(margin, Math.min(canvas.width - margin, player.x));
+  player.y = Math.max(margin, Math.min(canvas.height - margin, player.y));
+}
+
+function updatePlayer(dt) {
+  if (!gameState.started) return;
+
+  let dx = 0;
+  let dy = 0;
+  if (keys.ArrowLeft) dx -= 1;
+  if (keys.ArrowRight) dx += 1;
+  if (keys.ArrowUp) dy -= 1;
+  if (keys.ArrowDown) dy += 1;
+
+  if (dx !== 0 || dy !== 0) {
+    // Keyboard takes priority; clear mouse target
+    player.targetX = null;
+    player.targetY = null;
+    const len = Math.hypot(dx, dy);
+    player.x += (dx / len) * player.speed * dt;
+    player.y += (dy / len) * player.speed * dt;
+  } else if (player.targetX !== null && player.targetY !== null) {
+    // Smoothly follow mouse target
+    const lerpFactor = Math.min(1, 12 * dt);
+    player.x += (player.targetX - player.x) * lerpFactor;
+    player.y += (player.targetY - player.y) * lerpFactor;
+  }
+
+  clampPlayerToCanvas();
+  hudStatusEl.textContent = `Level 1: Cursor (${Math.round(player.x)}, ${Math.round(player.y)})`;
+}
+
 function render() {
   drawOceanBackground();
   drawSunkenPirateShip();
   drawGrid();
+  if (gameState.started) {
+    drawPlayerCursor();
+  }
+}
+
+function gameLoop(timestamp) {
+  const dt = lastTime ? Math.min((timestamp - lastTime) / 1000, 0.05) : 0;
+  lastTime = timestamp;
+
+  updatePlayer(dt);
+  render();
+  requestAnimationFrame(gameLoop);
 }
 
 function startLevel1() {
@@ -186,11 +289,34 @@ function startLevel1() {
   titleOverlay.classList.add('hidden');
   hud.classList.remove('hidden');
   levelNumberEl.textContent = String(gameState.level);
-  hudStatusEl.textContent = 'Level 1: Survey the sunken galleon';
-  render();
+  hudStatusEl.textContent = `Level 1: Cursor (${Math.round(player.x)}, ${Math.round(player.y)})`;
 }
+
+window.addEventListener('keydown', (e) => {
+  if (e.key in keys) {
+    keys[e.key] = true;
+    if (gameState.started) {
+      e.preventDefault();
+    }
+  }
+});
+
+window.addEventListener('keyup', (e) => {
+  if (e.key in keys) {
+    keys[e.key] = false;
+  }
+});
+
+canvas.addEventListener('mousemove', (e) => {
+  if (!gameState.started) return;
+  const rect = canvas.getBoundingClientRect();
+  const scaleX = canvas.width / rect.width;
+  const scaleY = canvas.height / rect.height;
+  player.targetX = (e.clientX - rect.left) * scaleX;
+  player.targetY = (e.clientY - rect.top) * scaleY;
+});
 
 startBtn.addEventListener('click', startLevel1);
 
-// Initial render
-render();
+// Start animation loop
+requestAnimationFrame(gameLoop);
