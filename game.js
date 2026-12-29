@@ -46,6 +46,8 @@ const gameState = {
   capturedArea: 0,
   completionMessage: '',
   completionTimer: 0,
+  warningMessage: '',
+  warningTimer: 0,
 };
 
 const player = {
@@ -487,6 +489,8 @@ function updateBallastObstacles(dt) {
       player.y = player.row * GRID_SIZE;
       gameState.completionMessage = 'Hit by ballast! Trace reset — avoid obstacles';
       gameState.completionTimer = 2.0;
+      gameState.warningMessage = 'WARNING: Ballast hit! Tracing path reset — try again.';
+      gameState.warningTimer = 2.5;
       break;
     }
   }
@@ -694,6 +698,9 @@ function updatePlayer(dt) {
   if (gameState.completionTimer > 0) {
     gameState.completionTimer = Math.max(0, gameState.completionTimer - dt);
   }
+  if (gameState.warningTimer > 0) {
+    gameState.warningTimer = Math.max(0, gameState.warningTimer - dt);
+  }
 
   const modeLabel =
     gameState.completionTimer > 0
@@ -702,6 +709,30 @@ function updatePlayer(dt) {
         ? 'TRACING (Return to cyan ring to close)'
         : 'Space/Click to trace';
   hudStatusEl.textContent = `Grid (${player.col}, ${player.row}) | ${modeLabel}`;
+}
+
+function drawWarningBanner() {
+  if (gameState.warningTimer <= 0 || !gameState.warningMessage) return;
+  ctx.save();
+  const boxW = 460;
+  const boxH = 40;
+  const x = (canvas.width - boxW) / 2;
+  const y = canvas.height - 64;
+
+  ctx.fillStyle = 'rgba(130, 24, 24, 0.9)';
+  ctx.strokeStyle = '#ff8a65';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.roundRect(x, y, boxW, boxH, 8);
+  ctx.fill();
+  ctx.stroke();
+
+  ctx.fillStyle = '#ffe4d6';
+  ctx.font = 'bold 14px "Segoe UI", sans-serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(gameState.warningMessage, canvas.width / 2, y + boxH / 2);
+  ctx.restore();
 }
 
 function render() {
@@ -713,6 +744,7 @@ function render() {
     drawBallastObstacles();
     drawBoundaryWheels();
     drawPlayerCursor();
+    drawWarningBanner();
   }
 }
 
