@@ -89,6 +89,7 @@ let capturedTerritories = [];
 let ballastObstacles = [];
 // Moving conveyors for Level 2
 let conveyors = [];
+let victoryParticles = [];
 
 const keys = {
   ArrowUp: false,
@@ -855,9 +856,17 @@ function stepPlayer(dCol, dRow) {
               levelCompleteDescEl.innerHTML = `You enclosed 6 cells! Level 5 is now unlocked!`;
               nextLevelBtn.textContent = 'Next Level (Level 5)';
             } else {
-              levelCompleteTitleEl.textContent = 'Level 5 Completed!';
-              levelCompleteDescEl.innerHTML = `You mastered all levels with <strong>${gameState.targetArea}</strong> cells!`;
-              nextLevelBtn.textContent = 'Play Again (Level 1)';
+              levelCompleteTitleEl.textContent = 'Congratulations! All 5 Levels Completed!';
+              levelCompleteDescEl.innerHTML = `You enclosed all 9 cells and mastered the Galleon Planimeter!`;
+              nextLevelBtn.textContent = 'Restart Game';
+              victoryParticles = Array.from({ length: 60 }, () => ({
+                x: Math.random() * canvas.width,
+                y: canvas.height + Math.random() * 120,
+                vy: -(60 + Math.random() * 120),
+                vx: (Math.random() - 0.5) * 40,
+                size: 3 + Math.random() * 4,
+                color: Math.random() > 0.5 ? '#ffd700' : '#7ec8d9',
+              }));
             }
             levelCompleteOverlay.classList.remove('hidden');
             gameState.completionMessage = `Level ${gameState.level} Completed!`;
@@ -990,6 +999,30 @@ function drawWarningBanner() {
   ctx.restore();
 }
 
+function updateVictoryParticles(dt) {
+  if (victoryParticles.length === 0) return;
+  for (const p of victoryParticles) {
+    p.x += p.vx * dt;
+    p.y += p.vy * dt;
+    if (p.y < -10) {
+      p.y = canvas.height + 10;
+      p.x = Math.random() * canvas.width;
+    }
+  }
+}
+
+function drawVictoryParticles() {
+  if (victoryParticles.length === 0) return;
+  ctx.save();
+  for (const p of victoryParticles) {
+    ctx.fillStyle = p.color;
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.restore();
+}
+
 function render() {
   drawOceanBackground();
   drawSunkenPirateShip();
@@ -1011,6 +1044,7 @@ function gameLoop(timestamp) {
   updatePlayer(dt);
   updateConveyors(dt);
   updateBallastObstacles(dt);
+  updateVictoryParticles(dt);
   render();
   requestAnimationFrame(gameLoop);
 }
