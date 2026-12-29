@@ -207,6 +207,36 @@ function drawSunkenPirateShipLevel2() {
   ctx.restore();
 }
 
+function drawSunkenPirateShipLevel5() {
+  ctx.save();
+  ctx.translate(480, 460);
+
+  // Grand sunken galleon masts
+  ctx.strokeStyle = 'rgba(30, 20, 12, 0.85)';
+  ctx.lineWidth = 10;
+  ctx.beginPath();
+  ctx.moveTo(-90, -45);
+  ctx.lineTo(-95, -220);
+  ctx.moveTo(95, -45);
+  ctx.lineTo(100, -195);
+  ctx.stroke();
+
+  // Hull with subtle golden trim
+  ctx.fillStyle = 'rgba(46, 30, 18, 0.88)';
+  ctx.strokeStyle = '#c59b49';
+  ctx.lineWidth = 2.5;
+  ctx.beginPath();
+  ctx.moveTo(-240, -50);
+  ctx.lineTo(-195, 45);
+  ctx.quadraticCurveTo(0, 75, 195, 45);
+  ctx.lineTo(250, -45);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+
+  ctx.restore();
+}
+
 function drawSunkenPirateShip() {
   if (gameState.level === 2) {
     drawSunkenPirateShipLevel2();
@@ -301,23 +331,26 @@ function drawSunkenPirateShip() {
 }
 
 function drawTargetZone() {
-  const cols = gameState.level === 4 ? 3 : 2;
-  const rows = 2;
+  const cols = gameState.level >= 4 ? 3 : 2;
+  const rows = gameState.level === 5 ? 3 : 2;
   const startCol = Math.floor(GRID_COLS / 2) - Math.floor(cols / 2);
-  const startRow = Math.floor(GRID_ROWS / 2) - 1;
+  const startRow = Math.floor(GRID_ROWS / 2) - Math.floor(rows / 2);
   const x = startCol * GRID_SIZE;
   const y = startRow * GRID_SIZE;
   const w = GRID_SIZE * cols;
   const h = GRID_SIZE * rows;
   const size = w; // used by guided path below
 
+  const isGold = gameState.level === 5;
+  const borderColor = isGold ? '#ffd700' : '#39ff14';
+
   ctx.save();
-  ctx.fillStyle = 'rgba(57, 255, 20, 0.14)';
+  ctx.fillStyle = isGold ? 'rgba(255, 215, 0, 0.14)' : 'rgba(57, 255, 20, 0.14)';
   ctx.fillRect(x, y, w, h);
 
-  ctx.shadowColor = '#39ff14';
-  ctx.shadowBlur = gameState.level === 4 ? 14 : 0;
-  ctx.strokeStyle = '#39ff14';
+  ctx.shadowColor = borderColor;
+  ctx.shadowBlur = gameState.level >= 4 ? 16 : 0;
+  ctx.strokeStyle = borderColor;
   ctx.lineWidth = 3;
   ctx.strokeRect(x, y, w, h);
   ctx.shadowBlur = 0;
