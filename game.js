@@ -537,7 +537,7 @@ function isPointOnConveyor(col, row, conv) {
 }
 
 function updateConveyors(dt) {
-  if (gameState.level !== 2 || !gameState.started || gameState.levelCompleted) return;
+  if ((gameState.level !== 2 && gameState.level !== 4) || !gameState.started || gameState.levelCompleted) return;
 
   let currentConv = null;
   for (const conv of conveyors) {
@@ -626,7 +626,13 @@ function drawConveyors() {
   ctx.restore();
 }
 
-function initBallastObstacles() {
+function initBallastObstacles(levelNum) {
+  if (levelNum === 4) {
+    ballastObstacles = [
+      { x: 8 * GRID_SIZE, y: 14 * GRID_SIZE, vx: 65, vy: 0, radius: 14, angle: 0, isWheel: true },
+    ];
+    return;
+  }
   ballastObstacles = [
     { x: 9 * GRID_SIZE, y: 10 * GRID_SIZE, vx: 120, vy: 0, radius: 13 },
     { x: 22 * GRID_SIZE, y: 12 * GRID_SIZE, vx: -165, vy: 0, radius: 13 },
@@ -636,7 +642,7 @@ function initBallastObstacles() {
 }
 
 function updateBallastObstacles(dt) {
-  if (gameState.level !== 2 || !gameState.started || gameState.levelCompleted) return;
+  if ((gameState.level !== 2 && gameState.level !== 4) || !gameState.started || gameState.levelCompleted) return;
 
   const minX = DECK_BOUNDS.minCol * GRID_SIZE;
   const maxX = DECK_BOUNDS.maxCol * GRID_SIZE;
