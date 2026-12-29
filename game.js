@@ -35,11 +35,27 @@ const LEVELS = {
   },
   3: {
     gridSize: 30,
-    targetArea: 30,
+    targetArea: 4,
     timeLimit: 90,
-    deckBounds: { minCol: 6, maxCol: 26, minRow: 8, maxRow: 17 },
+    deckBounds: { minCol: 0, maxCol: 32, minRow: 0, maxRow: 20 },
     startCol: 16,
-    startRow: 12,
+    startRow: 10,
+  },
+  4: {
+    gridSize: 30,
+    targetArea: 6,
+    timeLimit: 120,
+    deckBounds: { minCol: 0, maxCol: 32, minRow: 0, maxRow: 20 },
+    startCol: 16,
+    startRow: 10,
+  },
+  5: {
+    gridSize: 30,
+    targetArea: 9,
+    timeLimit: 150,
+    deckBounds: { minCol: 0, maxCol: 32, minRow: 0, maxRow: 20 },
+    startCol: 16,
+    startRow: 10,
   },
 };
 
@@ -832,7 +848,7 @@ function stepPlayer(dCol, dRow) {
           gameState.capturedArea += area;
           currentAreaEl.textContent = String(gameState.capturedArea);
           const pct = Math.min(100, Math.round((gameState.capturedArea / gameState.targetArea) * 100));
-          progressBarEl.style.width = ${pct}%;
+          progressBarEl.style.width = ${ pct }%;
           if (gameState.capturedArea === gameState.targetArea) {
             gameState.levelCompleted = true;
             if (gameState.level === 1) {
@@ -1146,6 +1162,10 @@ nextLevelBtn.addEventListener('click', () => {
     startLevel(2);
   } else if (gameState.level === 2 && gameState.unlockedLevel >= 3) {
     startLevel(3);
+  } else if (gameState.level === 3 && gameState.unlockedLevel >= 4) {
+    startLevel(4);
+  } else if (gameState.level === 4 && gameState.unlockedLevel >= 5) {
+    startLevel(5);
   } else {
     startLevel(1);
   }
