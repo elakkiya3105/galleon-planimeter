@@ -19,43 +19,43 @@ const nextLevelBtn = document.getElementById('nextLevelBtn');
 
 const LEVELS = {
   1: {
-    gridSize: 40,
+    gridSize: 60,
     targetArea: 12,
-    deckBounds: { minCol: 6, maxCol: 18, minRow: 8, maxRow: 12 },
-    startCol: 12,
-    startRow: 10,
+    deckBounds: { minCol: 1, maxCol: 15, minRow: 1, maxRow: 9 },
+    startCol: 8,
+    startRow: 5,
   },
   2: {
-    gridSize: 30, // Larger grid: 32 x 20 = 640 cells
+    gridSize: 60,
     targetArea: 24,
     timeLimit: 60,
-    deckBounds: { minCol: 7, maxCol: 25, minRow: 9, maxRow: 16 },
-    startCol: 16,
-    startRow: 12,
+    deckBounds: { minCol: 1, maxCol: 15, minRow: 1, maxRow: 9 },
+    startCol: 8,
+    startRow: 5,
   },
   3: {
-    gridSize: 30,
+    gridSize: 60,
     targetArea: 4,
     timeLimit: 90,
-    deckBounds: { minCol: 0, maxCol: 32, minRow: 0, maxRow: 20 },
-    startCol: 16,
-    startRow: 10,
+    deckBounds: { minCol: 0, maxCol: 16, minRow: 0, maxRow: 10 },
+    startCol: 8,
+    startRow: 5,
   },
   4: {
-    gridSize: 30,
+    gridSize: 60,
     targetArea: 6,
     timeLimit: 120,
-    deckBounds: { minCol: 0, maxCol: 32, minRow: 0, maxRow: 20 },
-    startCol: 16,
-    startRow: 10,
+    deckBounds: { minCol: 0, maxCol: 16, minRow: 0, maxRow: 10 },
+    startCol: 8,
+    startRow: 5,
   },
   5: {
-    gridSize: 30,
+    gridSize: 60,
     targetArea: 9,
     timeLimit: 150,
-    deckBounds: { minCol: 0, maxCol: 32, minRow: 0, maxRow: 20 },
-    startCol: 16,
-    startRow: 10,
+    deckBounds: { minCol: 0, maxCol: 16, minRow: 0, maxRow: 10 },
+    startCol: 8,
+    startRow: 5,
   },
 };
 
@@ -418,8 +418,8 @@ function drawGrid() {
   for (let c = 0; c <= GRID_COLS; c++) {
     const x = c * GRID_SIZE;
     const isMajor = c % 4 === 0;
-    ctx.strokeStyle = isMajor ? 'rgba(130, 210, 230, 0.28)' : 'rgba(130, 210, 230, 0.13)';
-    ctx.lineWidth = isMajor ? 1.2 : 0.8;
+    ctx.strokeStyle = isMajor ? 'rgba(6, 18, 28, 0.92)' : 'rgba(12, 32, 48, 0.78)';
+    ctx.lineWidth = isMajor ? 2.8 : 2.0;
     ctx.beginPath();
     ctx.moveTo(x, 0);
     ctx.lineTo(x, height);
@@ -429,8 +429,8 @@ function drawGrid() {
   for (let r = 0; r <= GRID_ROWS; r++) {
     const y = r * GRID_SIZE;
     const isMajor = r % 4 === 0;
-    ctx.strokeStyle = isMajor ? 'rgba(130, 210, 230, 0.28)' : 'rgba(130, 210, 230, 0.13)';
-    ctx.lineWidth = isMajor ? 1.2 : 0.8;
+    ctx.strokeStyle = isMajor ? 'rgba(6, 18, 28, 0.92)' : 'rgba(12, 32, 48, 0.78)';
+    ctx.lineWidth = isMajor ? 2.8 : 2.0;
     ctx.beginPath();
     ctx.moveTo(0, y);
     ctx.lineTo(width, y);
