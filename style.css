@@ -118,7 +118,15 @@ body {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
   pointer-events: none;
+}
+
+.hud-metrics {
+  display: flex;
+  align-items: center;
+  gap: 10px;
 }
 
 .hud.hidden {

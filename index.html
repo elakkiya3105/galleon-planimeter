@@ -26,7 +26,23 @@
       <!-- Level HUD (visible once Level 1 starts) -->
       <div id="hud" class="hud hidden">
         <div class="hud-badge">Level <span id="levelNumber">1</span></div>
-        <div class="hud-status" id="hudStatus">Survey Mode Active — Click or trace on the grid</div>
+        <div class="hud-metrics">
+          <div class="hud-badge">Target Area: <span id="targetArea">12</span> cells</div>
+          <div class="hud-badge">Current Area: <span id="currentArea">0</span> cells</div>
+        </div>
+        <div class="hud-status" id="hudStatus">Space/Click to trace</div>
+      </div>
+
+      <!-- Level Completed Overlay -->
+      <div id="levelCompleteOverlay" class="overlay hidden">
+        <div class="title-card">
+          <p class="subtitle">Survey Complete</p>
+          <h2 class="game-title">Level 1 Completed!</h2>
+          <p class="description">
+            You reached the exact target area of <strong id="completedTargetArea">12</strong> cells on the sunken galleon.
+          </p>
+          <button id="replayBtn" class="start-btn" type="button">Play Again</button>
+        </div>
       </div>
     </div>
   </div>

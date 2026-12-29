@@ -5,7 +5,12 @@ const titleOverlay = document.getElementById('titleOverlay');
 const startBtn = document.getElementById('startBtn');
 const hud = document.getElementById('hud');
 const levelNumberEl = document.getElementById('levelNumber');
+const targetAreaEl = document.getElementById('targetArea');
+const currentAreaEl = document.getElementById('currentArea');
 const hudStatusEl = document.getElementById('hudStatus');
+const levelCompleteOverlay = document.getElementById('levelCompleteOverlay');
+const completedTargetAreaEl = document.getElementById('completedTargetArea');
+const replayBtn = document.getElementById('replayBtn');
 
 const GRID_SIZE = 40;
 const GRID_COLS = canvas.width / GRID_SIZE;  // 24
@@ -22,7 +27,9 @@ const DECK_BOUNDS = {
 const gameState = {
   started: false,
   level: 1,
+  levelCompleted: false,
   tracing: false,
+  targetArea: 12,
   capturedArea: 0,
   completionMessage: '',
   completionTimer: 0,
@@ -433,8 +440,17 @@ function stepPlayer(dCol, dRow) {
         if (area > 0) {
           capturedTerritories.push([...tracePath]);
           gameState.capturedArea += area;
-          gameState.completionMessage = `Boundary Completed! +${area} cells`;
-          gameState.completionTimer = 2.5;
+          currentAreaEl.textContent = String(gameState.capturedArea);
+          if (gameState.capturedArea === gameState.targetArea) {
+            gameState.levelCompleted = true;
+            completedTargetAreaEl.textContent = String(gameState.targetArea);
+            levelCompleteOverlay.classList.remove('hidden');
+            gameState.completionMessage = 'Level 1 Completed!';
+            gameState.completionTimer = 3;
+          } else {
+            gameState.completionMessage = `Boundary Completed! +${area} cells`;
+            gameState.completionTimer = 2.5;
+          }
         }
         tracePath = [];
         gameState.tracing = false;
@@ -457,7 +473,7 @@ function toggleTrace() {
 }
 
 function updatePlayer(dt) {
-  if (!gameState.started) return;
+  if (!gameState.started || gameState.levelCompleted) return;
 
   player.moveTimer = Math.max(0, player.moveTimer - dt);
 
@@ -516,7 +532,7 @@ function updatePlayer(dt) {
       : gameState.tracing
         ? 'TRACING (Return to cyan ring to close)'
         : 'Space/Click to trace';
-  hudStatusEl.textContent = `Grid (${player.col}, ${player.row}) | Territory: ${gameState.capturedArea} cells | ${modeLabel}`;
+  hudStatusEl.textContent = `Grid (${player.col}, ${player.row}) | ${modeLabel}`;
 }
 
 function render() {
@@ -542,10 +558,25 @@ function gameLoop(timestamp) {
 function startLevel1() {
   gameState.started = true;
   gameState.level = 1;
+  gameState.levelCompleted = false;
+  gameState.tracing = false;
+  gameState.capturedArea = 0;
+  gameState.completionMessage = '';
+  gameState.completionTimer = 0;
+  tracePath = [];
+  capturedTerritories = [];
+  player.col = 12;
+  player.row = 10;
+  player.x = 12 * GRID_SIZE;
+  player.y = 10 * GRID_SIZE;
+
   titleOverlay.classList.add('hidden');
+  levelCompleteOverlay.classList.add('hidden');
   hud.classList.remove('hidden');
   levelNumberEl.textContent = String(gameState.level);
-  hudStatusEl.textContent = `Level 1: Cursor (${Math.round(player.x)}, ${Math.round(player.y)})`;
+  targetAreaEl.textContent = String(gameState.targetArea);
+  currentAreaEl.textContent = '0';
+  hudStatusEl.textContent = `Grid (${player.col}, ${player.row}) | Space/Click to trace`;
 }
 
 window.addEventListener('keydown', (e) => {
@@ -587,6 +618,7 @@ canvas.addEventListener('click', () => {
 });
 
 startBtn.addEventListener('click', startLevel1);
+replayBtn.addEventListener('click', startLevel1);
 
 // Start animation loop
 requestAnimationFrame(gameLoop);
