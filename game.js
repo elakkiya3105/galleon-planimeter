@@ -9,27 +9,40 @@ const targetAreaEl = document.getElementById('targetArea');
 const currentAreaEl = document.getElementById('currentArea');
 const hudStatusEl = document.getElementById('hudStatus');
 const levelCompleteOverlay = document.getElementById('levelCompleteOverlay');
+const levelCompleteTitleEl = document.getElementById('levelCompleteTitle');
+const levelCompleteDescEl = document.getElementById('levelCompleteDesc');
 const completedTargetAreaEl = document.getElementById('completedTargetArea');
-const replayBtn = document.getElementById('replayBtn');
+const nextLevelBtn = document.getElementById('nextLevelBtn');
 
-const GRID_SIZE = 40;
-const GRID_COLS = canvas.width / GRID_SIZE;  // 24
-const GRID_ROWS = canvas.height / GRID_SIZE; // 15
-
-// Galleon deck survey zone in grid coordinates
-const DECK_BOUNDS = {
-  minCol: 6,
-  maxCol: 18,
-  minRow: 8,
-  maxRow: 12,
+const LEVELS = {
+  1: {
+    gridSize: 40,
+    targetArea: 12,
+    deckBounds: { minCol: 6, maxCol: 18, minRow: 8, maxRow: 12 },
+    startCol: 12,
+    startRow: 10,
+  },
+  2: {
+    gridSize: 30, // Larger grid: 32 x 20 = 640 cells
+    targetArea: 24,
+    deckBounds: { minCol: 7, maxCol: 25, minRow: 9, maxRow: 16 },
+    startCol: 16,
+    startRow: 12,
+  },
 };
+
+let GRID_SIZE = LEVELS[1].gridSize;
+let GRID_COLS = canvas.width / GRID_SIZE;
+let GRID_ROWS = canvas.height / GRID_SIZE;
+let DECK_BOUNDS = LEVELS[1].deckBounds;
 
 const gameState = {
   started: false,
   level: 1,
+  unlockedLevel: 1,
   levelCompleted: false,
   tracing: false,
-  targetArea: 12,
+  targetArea: LEVELS[1].targetArea,
   capturedArea: 0,
   completionMessage: '',
   completionTimer: 0,
@@ -109,7 +122,76 @@ function drawOceanBackground() {
   ctx.fill();
 }
 
+function drawSunkenPirateShipLevel2() {
+  ctx.save();
+  // Larger twin-masted flagship wreck tilted in the opposite direction
+  ctx.translate(480, 445);
+  ctx.rotate(0.07);
+
+  // Main mast & mizzen mast
+  ctx.strokeStyle = '#362314';
+  ctx.lineWidth = 11;
+  ctx.beginPath();
+  ctx.moveTo(-45, -50);
+  ctx.lineTo(-55, -230);
+  ctx.stroke();
+
+  ctx.lineWidth = 9;
+  ctx.beginPath();
+  ctx.moveTo(110, -45);
+  ctx.lineTo(125, -190);
+  ctx.stroke();
+
+  // Tattered flagship sails
+  ctx.fillStyle = 'rgba(170, 195, 200, 0.28)';
+  ctx.beginPath();
+  ctx.moveTo(-115, -180);
+  ctx.lineTo(5, -175);
+  ctx.quadraticCurveTo(-15, -115, -45, -100);
+  ctx.quadraticCurveTo(-85, -125, -115, -180);
+  ctx.fill();
+
+  // Flagship hull with raised stern castle
+  ctx.fillStyle = '#442b17';
+  ctx.strokeStyle = '#241509';
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.moveTo(-240, -70); // high stern castle
+  ctx.lineTo(-210, 45);
+  ctx.quadraticCurveTo(0, 75, 215, 38);
+  ctx.lineTo(270, -38);  // bow
+  ctx.lineTo(165, -38);
+  ctx.lineTo(130, -25);  // main deck
+  ctx.lineTo(-145, -25);
+  ctx.lineTo(-175, -70);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+
+  // Deck cargo hatch
+  ctx.fillStyle = '#2b1a0d';
+  ctx.strokeStyle = '#8c6d3b';
+  ctx.lineWidth = 2;
+  ctx.fillRect(-55, -18, 110, 22);
+  ctx.strokeRect(-55, -18, 110, 22);
+
+  // Portholes
+  ctx.fillStyle = '#102432';
+  for (let i = -160; i <= 150; i += 44) {
+    ctx.beginPath();
+    ctx.arc(i, 12, 8, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+  }
+
+  ctx.restore();
+}
+
 function drawSunkenPirateShip() {
+  if (gameState.level === 2) {
+    drawSunkenPirateShipLevel2();
+    return;
+  }
   ctx.save();
   // Position and tilt the sunken galleon on the seabed
   ctx.translate(470, 455);
@@ -443,9 +525,18 @@ function stepPlayer(dCol, dRow) {
           currentAreaEl.textContent = String(gameState.capturedArea);
           if (gameState.capturedArea === gameState.targetArea) {
             gameState.levelCompleted = true;
-            completedTargetAreaEl.textContent = String(gameState.targetArea);
+            if (gameState.level === 1) {
+              gameState.unlockedLevel = 2;
+              levelCompleteTitleEl.textContent = 'Level 1 Completed!';
+              levelCompleteDescEl.innerHTML = `You reached the exact target area of <strong>${gameState.targetArea}</strong> cells. Level 2 is now unlocked!`;
+              nextLevelBtn.textContent = 'Next Level (Level 2)';
+            } else {
+              levelCompleteTitleEl.textContent = 'Level 2 Completed!';
+              levelCompleteDescEl.innerHTML = `You mastered the flagship survey with <strong>${gameState.targetArea}</strong> cells!`;
+              nextLevelBtn.textContent = 'Play Again (Level 1)';
+            }
             levelCompleteOverlay.classList.remove('hidden');
-            gameState.completionMessage = 'Level 1 Completed!';
+            gameState.completionMessage = `Level ${gameState.level} Completed!`;
             gameState.completionTimer = 3;
           } else {
             gameState.completionMessage = `Boundary Completed! +${area} cells`;
@@ -555,20 +646,33 @@ function gameLoop(timestamp) {
   requestAnimationFrame(gameLoop);
 }
 
-function startLevel1() {
+function startLevel(levelNum) {
+  const cfg = LEVELS[levelNum] || LEVELS[1];
+  GRID_SIZE = cfg.gridSize;
+  GRID_COLS = canvas.width / GRID_SIZE;
+  GRID_ROWS = canvas.height / GRID_SIZE;
+  DECK_BOUNDS = cfg.deckBounds;
+
   gameState.started = true;
-  gameState.level = 1;
+  gameState.level = levelNum;
   gameState.levelCompleted = false;
   gameState.tracing = false;
+  gameState.targetArea = cfg.targetArea;
   gameState.capturedArea = 0;
   gameState.completionMessage = '';
   gameState.completionTimer = 0;
   tracePath = [];
   capturedTerritories = [];
-  player.col = 12;
-  player.row = 10;
-  player.x = 12 * GRID_SIZE;
-  player.y = 10 * GRID_SIZE;
+
+  player.col = cfg.startCol;
+  player.row = cfg.startRow;
+  player.x = cfg.startCol * GRID_SIZE;
+  player.y = cfg.startRow * GRID_SIZE;
+
+  boundaryWheels.pivot.x = (cfg.startCol - 2) * GRID_SIZE;
+  boundaryWheels.pivot.y = cfg.startRow * GRID_SIZE;
+  boundaryWheels.tracer.x = player.x;
+  boundaryWheels.tracer.y = player.y;
 
   titleOverlay.classList.add('hidden');
   levelCompleteOverlay.classList.add('hidden');
@@ -617,8 +721,14 @@ canvas.addEventListener('click', () => {
   toggleTrace();
 });
 
-startBtn.addEventListener('click', startLevel1);
-replayBtn.addEventListener('click', startLevel1);
+startBtn.addEventListener('click', () => startLevel(1));
+nextLevelBtn.addEventListener('click', () => {
+  if (gameState.level === 1 && gameState.unlockedLevel >= 2) {
+    startLevel(2);
+  } else {
+    startLevel(1);
+  }
+});
 
 // Start animation loop
 requestAnimationFrame(gameLoop);
