@@ -167,3 +167,17 @@ body {
   background: linear-gradient(90deg, #7ec8d9 0%, #39ff14 100%);
   transition: width 0.25s ease;
 }
+@keyframes victoryPulse {
+  0%, 100% {
+    box-shadow: 0 12px 32px rgba(0, 0, 0, 0.65), 0 0 20px rgba(255, 215, 0, 0.35);
+    transform: scale(1);
+  }
+  50% {
+    box-shadow: 0 12px 40px rgba(0, 0, 0, 0.75), 0 0 38px rgba(255, 215, 0, 0.75);
+    transform: scale(1.02);
+  }
+}
+
+.victory-card {
+  animation: victoryPulse 1.6s ease-in-out infinite;
+}

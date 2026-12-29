@@ -1090,6 +1090,7 @@ function startLevel(levelNum) {
 
   titleOverlay.classList.add('hidden');
   levelCompleteOverlay.classList.add('hidden');
+  levelCompleteOverlay.querySelector('.title-card').classList.remove('victory-card');
   hud.classList.remove('hidden');
   levelNumberEl.textContent = String(gameState.level);
   targetAreaEl.textContent = String(gameState.targetArea);
